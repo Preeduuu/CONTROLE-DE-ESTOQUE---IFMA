@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "npx http-server -c-1 -p 5173 .",
     "test": "node --test tests/stock.test.js",
-    "test:firebase": "firebase emulators:exec --only firestore,auth --project demo-labestoque \"node --test tests/firebase.emulador.test.mjs\"",
+    "test:firebase": "firebase emulators:exec --only firestore,auth --project demo-labestoque \"node --test --test-force-exit tests/firebase.emulador.test.mjs\"",
     "emuladores": "firebase emulators:start --project demo-labestoque",
     "regras": "firebase deploy --only firestore:rules,firestore:indexes"
   },

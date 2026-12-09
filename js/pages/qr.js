@@ -8,7 +8,7 @@ function svgQR(texto) {
   const qr = window.qrcode(0, 'M');
   qr.addData(texto);
   qr.make();
-  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  return qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true }); // margem de 4 módulos = zona livre que facilita a leitura
 }
 
 export async function render(main, store) {
@@ -24,7 +24,7 @@ export async function render(main, store) {
     </div>
     <section>
       <div class="qr-geral">
-        <div class="etiqueta">${svgQR(urlGeral)}<b>Registrar material</b><small>Retirada, devolução, falta</small></div>
+        <div class="etiqueta">${svgQR(urlGeral)}<b>Registrar material</b><small>Retirada, devolução, falta ou avaria</small></div>
         <div class="nao-imprime" style="max-width:52ch">
           <p class="small">Endereço codificado:</p>
           <p class="num small" style="white-space:normal;overflow-wrap:anywhere;margin:4px 0 10px">${esc(urlGeral)}</p>

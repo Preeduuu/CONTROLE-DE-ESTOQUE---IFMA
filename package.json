@@ -1,0 +1,19 @@
+{
+  "name": "lab-estoque",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Controle de estoque do laboratório de Física (Eletricidade e Magnetismo) — GitHub Pages + Firebase",
+  "scripts": {
+    "dev": "npx http-server -c-1 -p 5173 .",
+    "test": "node --test tests/stock.test.js",
+    "test:firebase": "firebase emulators:exec --only firestore,auth --project demo-labestoque \"node --test tests/firebase.emulador.test.mjs\"",
+    "emuladores": "firebase emulators:start --project demo-labestoque",
+    "regras": "firebase deploy --only firestore:rules,firestore:indexes"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.0.0"
+  }
+}

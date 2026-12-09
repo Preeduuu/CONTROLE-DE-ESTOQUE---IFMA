@@ -943,3 +943,19 @@ O que foi tirado e por quê:
 - **Quebras de página:** título de figura não fica sozinho no fim da página, e a linha "Fonte" não cai sozinha no começo da seguinte (`break-after` / `break-before: avoid`). Gráfico e tabela não são cortados no meio.
 - **Gráfico cabe na folha A4:** o SVG ganhou `viewBox`, então se ajusta à largura do papel sem cortar a ponta direita.
 - Testado gerando o PDF de verdade (A4, 6 páginas) com os dados de exemplo.
+
+### 17.13 Importar planilha com modelo (.xlsx)
+- **Modelo pronto:** `js/modelos/modelo-importacao-itens.xlsx` (botão **Baixar o modelo** na tela de importação). Três abas:
+  - **Itens**: só o cabeçalho, pronto pra preencher. As colunas **obrigatórias** (Nome \*, Quantidade \*) ficam em amarelo; as **opcionais** ficam em cinza, com "(opcional)" no nome. Cada cabeçalho tem um comentário explicando o que colocar. Também tem validação: Consumível só aceita sim/não, Quantidade e Mínimo só aceitam número inteiro, e Calibração só aceita data.
+  - **Instruções**: passo a passo e a tabela "coluna / obrigatória? / o que colocar / exemplo".
+  - **Exemplo**: 4 linhas fictícias preenchidas. **Não é importada**: o app lê a aba "Itens".
+- **Por que a pasta é `js/modelos/`:** o publicador do GitHub copia só `index.html`, `css`, `js`, `icons` etc. Dentro de `js`, o modelo vai pro ar sem precisar mexer no `publicar.yml`.
+- **Importar .xlsx direto:** a biblioteca **SheetJS** (cdnjs, versão travada 0.18.5) só é carregada quando alguém escolhe um `.xlsx`, então não pesa no resto do app. `linhasDoExcel()` usa a aba "Itens" (ou a primeira aba) e entrega datas como data e números como número.
+- **Acentos no CSV:** o Excel em português às vezes salva o CSV no formato antigo (Windows-1252), e lido como UTF-8 "Bússola" vira "B�ssola". `textoDoArquivo()` percebe o símbolo � e relê no formato certo.
+- **Regras (`itensDaPlanilha` em `stock.js`):**
+  - o nome da coluna ignora acento, maiúscula, `*` e o que estiver entre parênteses ("Mínimo (opcional)" = "minimo");
+  - colunas novas: **Consumível** (sim/s/x = sim) e **Próxima calibração** (data do Excel, dd/mm/aaaa ou aaaa-mm-dd);
+  - a data é conferida no calendário: 31/02 é recusada;
+  - linhas totalmente vazias são ignoradas; nome repetido (com o estoque ou dentro da planilha) fica de fora;
+  - cada problema vem com o **número da linha do Excel**.
+- **Fotos não vão pela planilha:** o Excel guarda a imagem "flutuando" por cima das células, e não dá pra ligar cada foto ao item com segurança. A foto entra depois, pelo item.

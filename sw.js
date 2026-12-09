@@ -3,7 +3,7 @@
 // guardada e, ao mesmo tempo, busca a versão nova no GitHub Pages (que vale na próxima abertura).
 // Dados (Firebase) e fontes NÃO passam por aqui: o Firebase tem o próprio cache.
 // Ao publicar uma versão nova, aumente o número abaixo para os celulares baixarem tudo de novo.
-const VERSAO = 'estoque-lab-v7';
+const VERSAO = 'estoque-lab-v8';
 const ARQUIVOS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/app.js', './js/config/firebase-config.js', './js/config/app-config.js',

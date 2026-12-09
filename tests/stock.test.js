@@ -260,7 +260,8 @@ test('itensDaPlanilha: cabeçalho flexível, números BR e erros por linha', () 
   assert.equal(r.erros.length, 3);
   assert.match(r.erros.join(' '), /Linha 3: sem nome/);
   assert.match(r.erros.join(' '), /já existe/);
-  assert.match(itensDaPlanilha(lerCSV('qtd\n1')).erros[0], /nome/);
+  assert.match(itensDaPlanilha(lerCSV('qtd\n1')).erros[0], /Nome/);
+  assert.match(itensDaPlanilha(lerCSV('nome\nX')).erros[0], /Quantidade/);
 });
 
 test('calibração: vencidas primeiro, ignora datas distantes', () => {
@@ -318,4 +319,23 @@ test('fila offline: guarda sem internet, envia depois, separa erro de regra', as
   assert.equal(filaPendente().length, 0);
   assert.equal(filaComErro().length, 1);
   assert.match(recebidos[0].obs, /enviado depois/);
+});
+
+test('modelo de importação: cabeçalhos com * e (opcional), consumível, calibração e valores do Excel', () => {
+  const cab = ['Nome *', 'Quantidade *', 'Categoria (opcional)', 'Local / bancada (opcional)', 'Mínimo (opcional)', 'Unidade (opcional)',
+    'Preço unitário (opcional)', 'Especificações (opcional)', 'Patrimônio (opcional)', 'Consumível (opcional)', 'Próxima calibração (opcional)'];
+  const r = itensDaPlanilha([
+    cab,
+    ['Osciloscópio', 2, 'Instrumentos', 'Bancada 1', 2, '', 1800, '2 canais', 'IF-0420', 'não', new Date(2027, 2, 15, 12)],
+    ['Resistor 1 kΩ', '120', '', '', '50', '', '0,10', '', '', 'sim', ''],
+    ['Fonte', '3', '', '', '', '', '', '', '', '', '31/02/2027'],
+    ['', '', '', '', '', '', '', '', '', '', ''],
+    ['Variac', '1', '', '', '', '', '', '', '', '', '10/05/2027'],
+  ]);
+  assert.equal(r.erros.length, 1);
+  assert.match(r.erros[0], /Linha 4 \(Fonte\): data/);
+  const [o, res, v] = r.itens;
+  assert.deepEqual([o.local, o.minimo, o.precoUnit, o.patrimonio, o.consumivel, o.proximaCalibracao], ['Bancada 1', 2, 1800, 'IF-0420', false, '2027-03-15']);
+  assert.deepEqual([res.categoria, res.qtd, res.precoUnit, res.consumivel, res.proximaCalibracao, res.unidade], ['Sem categoria', 120, 0.1, true, '', 'un']);
+  assert.equal(v.proximaCalibracao, '2027-05-10');
 });

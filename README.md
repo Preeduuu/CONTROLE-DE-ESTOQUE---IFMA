@@ -105,7 +105,8 @@ npm run test:firebase
 2. Vai aparecer "conta ainda não cadastrada" com um código (UID). Copie.
 3. No Firebase: Firestore → **Iniciar coleção** `admins` → ID do documento = o UID → um campo `nome` com seu nome → Salvar.
 4. Recarregue o site: você está no modo professor. Repita para cada professor.
-5. Siga os **Primeiros passos** do Início: materiais (ou **Importar planilha**), roteiros, professores, aulas, etiquetas QR e a primeira contagem.
+5. Siga os **Primeiros passos** do Início: materiais, roteiros, professores, aulas, etiquetas QR e a primeira contagem.
+   Para cadastrar muitos materiais de uma vez: **Estoque → Importar planilha → Baixar o modelo**. Preencha no Excel e importe o próprio `.xlsx`.
 
 ### 4. Atualizar depois
 

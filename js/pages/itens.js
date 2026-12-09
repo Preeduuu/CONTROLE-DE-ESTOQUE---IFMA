@@ -74,27 +74,28 @@ export async function render(main, store) {
     carregarFotosVisiveis(main, store);
   }
 
-  /** Importar itens de uma planilha (CSV do Excel / Google Planilhas). */
+  /** Importar itens de uma planilha: .xlsx do Excel direto, ou .csv. */
   function importarPlanilha() {
     let previa = { itens: [], erros: [] };
     const dlg = document.createElement('dialog');
     dlg.innerHTML = `
       <div class="dlg-cab"><h2>Importar planilha</h2><button type="button" class="link" data-fechar>Fechar</button></div>
       <div class="dlg-corpo">
-        <p class="small">No Excel ou no Google Planilhas, salve como <b>CSV</b>. A primeira linha precisa ter os nomes das colunas. Obrigatórias: <b>nome</b> e <b>quantidade</b>. Opcionais: categoria, local, mínimo, preço, especificações, patrimônio, unidade.</p>
-        <pre class="pedido">nome;categoria;local;quantidade;mínimo;preço
-Multímetro digital;Instrumentos;Armário A;8;6;120,00
-Cabo banana (par);Cabos;Gancho lateral;30;40;12,00</pre>
-        <span class="btn arquivo">Escolher arquivo .csv<input type="file" id="arq-csv" accept=".csv,text/csv,text/plain"></span>
-        <label>Ou cole aqui o conteúdo<textarea id="txt-csv" rows="6" placeholder="Cole as linhas da planilha"></textarea></label>
+        <p>Use o <b>modelo</b>: ele já tem as colunas certas, com as obrigatórias em amarelo (Nome e Quantidade) e as opcionais em cinza, além de uma aba de instruções e um exemplo.</p>
+        <p><a class="btn" href="js/modelos/modelo-importacao-itens.xlsx" download="Modelo de importacao de itens.xlsx">Baixar o modelo (.xlsx)</a></p>
+        <p class="small muted">Fotos não vão pela planilha: depois de importar, abra o item e toque em Adicionar foto.</p>
+        <span class="btn prim arquivo">Escolher planilha (.xlsx ou .csv)<input type="file" id="arq-csv" accept=".xlsx,.xls,.csv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></span>
+        <details><summary>Ou colar as linhas</summary>
+          <label>Copie as linhas no Excel (com o cabeçalho) e cole aqui<textarea id="txt-csv" rows="6"></textarea></label>
+        </details>
         <div id="prev-csv"></div>
       </div>
       <div class="dlg-pe"><button type="button" class="prim" id="ok-csv" disabled>Importar</button></div>`;
     document.body.append(dlg);
     dlg.addEventListener('close', () => dlg.remove());
     dlg.querySelector('[data-fechar]').onclick = () => dlg.close();
-    const analisar = (texto) => {
-      previa = itensDaPlanilha(lerCSV(texto), itens);
+    const mostrar = (linhas) => {
+      previa = itensDaPlanilha(linhas, itens);
       dlg.querySelector('#prev-csv').innerHTML = `
         <p><b>${previa.itens.length}</b> ${previa.itens.length === 1 ? 'item pronto' : 'itens prontos'} para importar.</p>
         ${previa.erros.length ? `<div class="erros">${previa.erros.length} ${previa.erros.length === 1 ? 'linha com problema (fica de fora)' : 'linhas com problema (ficam de fora)'}:<br>${previa.erros.slice(0, 12).map(esc).join('<br>')}${previa.erros.length > 12 ? '<br>…' : ''}</div>` : ''}`;
@@ -102,18 +103,20 @@ Cabo banana (par);Cabos;Gancho lateral;30;40;12,00</pre>
       b.disabled = !previa.itens.length;
       b.textContent = previa.itens.length ? `Importar ${previa.itens.length}` : 'Importar';
     };
-    dlg.querySelector('#txt-csv').addEventListener('input', (e) => analisar(e.target.value));
+    dlg.querySelector('#txt-csv').addEventListener('input', (e) => mostrar(lerCSV(e.target.value)));
     dlg.querySelector('#arq-csv').addEventListener('change', async (e) => {
       const arq = e.target.files?.[0];
       if (!arq) return;
-      const texto = await arq.text();
-      dlg.querySelector('#txt-csv').value = texto;
-      analisar(texto);
+      try {
+        mostrar(/\.xlsx?$/i.test(arq.name) ? await linhasDoExcel(arq) : lerCSV(await textoDoArquivo(arq)));
+      } catch (err) {
+        dlg.querySelector('#prev-csv').innerHTML = `<div class="erros">Não consegui ler esse arquivo: ${esc(err.message)}</div>`;
+      }
     });
     dlg.querySelector('#ok-csv').onclick = async (ev) => {
       ev.target.disabled = true; ev.target.textContent = 'Importando…';
       let n = 0;
-      for (const item of previa.itens) { await store.salvarItem(item); n += 1; }
+      for (const item of previa.itens) { await store.salvarItem(item); n += 1; ev.target.textContent = `Importando… ${n}/${previa.itens.length}`; }
       dlg.close(); toast(`${n} itens importados.`); carregar();
     };
     dlg.showModal();
@@ -261,4 +264,32 @@ Cabo banana (par);Cabos;Gancho lateral;30;40;12,00</pre>
   }
 
   await carregar();
+}
+
+/**
+ * Lê .xlsx/.xls com a biblioteca SheetJS (carregada do cdnjs só quando precisa).
+ * Usa a aba "Itens" do modelo; se não existir, a primeira aba. Datas viram Date, números viram número.
+ */
+async function linhasDoExcel(arquivo) {
+  if (!window.XLSX) {
+    await new Promise((ok, falha) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = ok; sc.onerror = () => falha(new Error('sem internet para abrir .xlsx; tente de novo ou use .csv'));
+      document.head.append(sc);
+    });
+  }
+  const wb = window.XLSX.read(await arquivo.arrayBuffer(), { type: 'array', cellDates: true });
+  const nome = wb.SheetNames.find((n) => n.trim().toLowerCase() === 'itens') || wb.SheetNames[0];
+  return window.XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '', blankrows: false });
+}
+
+/**
+ * Texto de um .csv. O Excel em português às vezes salva no formato antigo (Windows-1252):
+ * lido como UTF-8, "Bússola" vira "B�ssola". Se aparecer esse símbolo, relê no formato antigo.
+ */
+async function textoDoArquivo(arquivo) {
+  const bytes = await arquivo.arrayBuffer();
+  const utf8 = new TextDecoder('utf-8').decode(bytes);
+  return utf8.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(bytes) : utf8;
 }

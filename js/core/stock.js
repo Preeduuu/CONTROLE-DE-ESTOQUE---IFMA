@@ -285,47 +285,78 @@ export function compararContagem(itens, contados) {
   return { itensContados, divergencias, acuracia, detalhes };
 }
 
-/** Colunas aceitas na importação de itens por planilha (nomes sem acento, minúsculos). */
+/**
+ * Colunas aceitas na importação de itens por planilha.
+ * O nome é comparado sem acento, sem maiúscula, ignorando "*" e o que estiver entre parênteses:
+ * "Mínimo (opcional)", "minimo" e "MÍNIMO" são a mesma coluna.
+ */
 const COLUNAS_IMPORT = {
   nome: 'nome', item: 'nome', material: 'nome',
-  categoria: 'categoria', local: 'local', bancada: 'local', armario: 'local',
+  categoria: 'categoria', local: 'local', bancada: 'local', armario: 'local', localbancada: 'local',
   quantidade: 'qtd', qtd: 'qtd', estoque: 'qtd',
-  minimo: 'minimo', min: 'minimo',
-  preco: 'precoUnit', precounitario: 'precoUnit', valor: 'precoUnit',
+  minimo: 'minimo', min: 'minimo', estoqueminimo: 'minimo',
+  preco: 'precoUnit', precounitario: 'precoUnit', valor: 'precoUnit', valorunitario: 'precoUnit',
   especificacoes: 'especificacoes', especificacao: 'especificacoes', descricao: 'especificacoes',
   patrimonio: 'patrimonio', unidade: 'unidade',
+  consumivel: 'consumivel',
+  proximacalibracao: 'proximaCalibracao', calibracao: 'proximaCalibracao', proximamanutencao: 'proximaCalibracao',
 };
-const chaveCol = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-const numeroBR = (s) => { const t = String(s ?? '').replace(/[R$\s]/g, ''); if (t === '') return null; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) ? n : NaN; };
+const chaveCol = (s) => String(s).replace(/\([^)]*\)/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const numeroBR = (s) => { if (typeof s === 'number') return s; const t = String(s ?? '').replace(/[R$\s]/g, ''); if (t === '') return null; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) ? n : NaN; };
+const simNao = (s) => /^(s|sim|x|true|verdadeiro|1|yes)$/i.test(String(s ?? '').trim());
+/** Data da planilha → AAAA-MM-DD. Aceita data do Excel, "dd/mm/aaaa" e "aaaa-mm-dd". Vazio = ''. Inválida = null. */
+function dataPlanilha(v) {
+  if (v === undefined || v === null || v === '') return '';
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+  }
+  const t = String(v).trim();
+  let a, me, d;
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) [a, me, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [a, me, d] = [+m[3], +m[2], +m[1]];
+  else return null;
+  // confere se a data existe de verdade (31/02 não existe)
+  const dt = new Date(a, me - 1, d, 12);
+  if (dt.getFullYear() !== a || dt.getMonth() !== me - 1 || dt.getDate() !== d) return null;
+  return `${a}-${String(me).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
 
 /**
  * Converte as linhas de uma planilha (1ª linha = cabeçalho) em itens prontos para salvar.
+ * As células podem ser texto, número ou data (quando vêm direto do .xlsx).
  * Linhas com problema vêm em `erros` com o número da linha da planilha, para o professor corrigir.
  */
 export function itensDaPlanilha(linhas, existentes = []) {
   if (!linhas.length) return { itens: [], erros: ['A planilha está vazia.'] };
   const mapa = linhas[0].map((c) => COLUNAS_IMPORT[chaveCol(c)] || null);
-  if (!mapa.includes('nome')) return { itens: [], erros: ['Falta a coluna "nome" no cabeçalho.'] };
+  if (!mapa.includes('nome')) return { itens: [], erros: ['Falta a coluna "Nome" no cabeçalho (1ª linha).'] };
+  if (!mapa.includes('qtd')) return { itens: [], erros: ['Falta a coluna "Quantidade" no cabeçalho (1ª linha).'] };
   const jaTem = new Set(existentes.map((i) => chaveCol(i.nome)));
+  const texto = (v) => String(v ?? '').trim();
   const itens = []; const erros = [];
   linhas.slice(1).forEach((l, k) => {
     const n = k + 2; // número da linha como aparece no Excel
+    if (l.every((c) => texto(c) === '')) return; // linha vazia
     const o = {};
     mapa.forEach((campo, j) => { if (campo) o[campo] = l[j] ?? ''; });
     const item = {
-      nome: String(o.nome || '').trim(), categoria: String(o.categoria || 'Sem categoria').trim() || 'Sem categoria',
-      local: String(o.local || '').trim(), unidade: String(o.unidade || 'un').trim() || 'un',
-      especificacoes: String(o.especificacoes || '').trim(), patrimonio: String(o.patrimonio || '').trim(),
-      consumivel: false, temFoto: false,
+      nome: texto(o.nome), categoria: texto(o.categoria) || 'Sem categoria',
+      local: texto(o.local), unidade: texto(o.unidade) || 'un',
+      especificacoes: texto(o.especificacoes), patrimonio: texto(o.patrimonio),
+      consumivel: simNao(o.consumivel), temFoto: false,
     };
     const qtd = numeroBR(o.qtd); const minimo = numeroBR(o.minimo); const preco = numeroBR(o.precoUnit);
+    const calib = dataPlanilha(o.proximaCalibracao);
     if (!item.nome) { erros.push(`Linha ${n}: sem nome.`); return; }
-    if (qtd === null || !Number.isInteger(qtd) || qtd < 0) { erros.push(`Linha ${n} (${item.nome}): quantidade inválida.`); return; }
+    if (qtd === null || !Number.isInteger(qtd) || qtd < 0) { erros.push(`Linha ${n} (${item.nome}): quantidade inválida (use um número inteiro, ex.: 8).`); return; }
     if (minimo !== null && (!Number.isInteger(minimo) || minimo < 0)) { erros.push(`Linha ${n} (${item.nome}): mínimo inválido.`); return; }
-    if (Number.isNaN(preco)) { erros.push(`Linha ${n} (${item.nome}): preço inválido.`); return; }
+    if (Number.isNaN(preco)) { erros.push(`Linha ${n} (${item.nome}): preço inválido (ex.: 120,00).`); return; }
+    if (calib === null) { erros.push(`Linha ${n} (${item.nome}): data de calibração inválida (use dd/mm/aaaa).`); return; }
     if (jaTem.has(chaveCol(item.nome))) { erros.push(`Linha ${n} (${item.nome}): já existe um item com esse nome.`); return; }
     jaTem.add(chaveCol(item.nome));
-    itens.push({ ...item, qtd, minimo: minimo ?? 0, precoUnit: preco });
+    itens.push({ ...item, qtd, minimo: minimo ?? 0, precoUnit: preco, proximaCalibracao: calib });
   });
   return { itens, erros };
 }

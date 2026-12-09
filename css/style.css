@@ -428,8 +428,14 @@ tr.anulado td:nth-child(-n+4) { text-decoration: line-through; }
 
 @media print {
   /* QR da porta ocupa boa parte da folha; etiquetas de 6 cm, boas para gaveta e armário */
-  .qr-geral .etiqueta { width: 13cm; }
-  .qr-geral .etiqueta svg { max-width: 12cm; }
+  /* QR da porta: folha A4 quase inteira (cabe 18 cm de largura útil) */
+  .qr-geral { display: block; }
+  .qr-geral .etiqueta { width: 17cm; margin: 0 auto; padding: 8mm; border-top-width: 3mm; }
+  .qr-geral .etiqueta svg { max-width: 16cm; width: 16cm; }
+  .qr-geral .etiqueta b { font-size: 30pt; margin-top: 4mm; }
+  .qr-geral .etiqueta small { font-size: 16pt; }
+  /* etiquetas por item começam numa folha nova */
+  .qr-geral + section, section:has(.etiquetas) { break-before: page; page-break-before: always; }
   .etiquetas { grid-template-columns: repeat(3, 6cm); gap: 6mm; }
   .etiqueta svg { max-width: 5cm; }
 }
